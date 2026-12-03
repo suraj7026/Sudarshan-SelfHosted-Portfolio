@@ -1,174 +1,83 @@
-/* ============================================================
-   METRO — Microsoft Design Language
-   Design tokens & base styles for the portfolio.
-
-   Fierce reductionism: pure black, white, one accent.
-   Authentically digital: flat. No radius, no shadow, no gradient.
-   Typography is the interface.
-   ============================================================ */
-
 :root {
-  /* Color — Metro dark theme */
-  --color-bg: #000000;
-  --color-bg-tile: #141414;
-  --color-bg-tile-hover: #1e1e1e;
-  --color-fg: #ffffff;
-  --color-fg-secondary: rgba(255, 255, 255, 0.64);
-  --color-fg-tertiary: rgba(255, 255, 255, 0.4);
-  --color-accent: #00ff88;
-  --color-accent-ink: #000000;
-  --color-hairline: rgba(255, 255, 255, 0.1);
-
-  /* Type — Segoe UI, the face of Metro */
-  --font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Selawik', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-
-  /* Spacing */
-  --spacing-xs: 4px;
-  --spacing-sm: 8px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-2xl: 64px;
-  --spacing-3xl: 96px;
-
-  /* Motion — quick, structural, never decorative */
-  --metro-ease: cubic-bezier(0.1, 0.9, 0.2, 1);
-  --metro-fast: 150ms;
-  --metro-slow: 600ms;
+  color-scheme: dark;
+  --background: #000;
+  --foreground: #fff;
+  --muted: #aaa;
+  --dim: #838383;
+  --tile: #151515;
+  --accent: #77b5ff;
+  --accent-ink: #081b2d;
+  --ease-metro: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --font: 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+  --gutter: max(clamp(22px, 5.55vw, 80px), calc((100vw - 1440px) / 2));
 }
 
-/* Reset & base */
-* {
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #fff;
+  --foreground: #101010;
+  --muted: #545454;
+  --dim: #646464;
+  --tile: #f1f1f1;
+  --accent: #075db6;
+  --accent-ink: #fff;
+}
+
+*, *::before, *::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
-*::-webkit-scrollbar {
-  display: none;
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 html {
-  font-family: var(--font-family);
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--color-fg);
-  background-color: var(--color-bg);
-  scroll-behavior: smooth;
+  background: var(--background);
+  color: var(--foreground);
+  font: 16px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  height: 100%;
-  overflow: hidden;
 }
 
-body,
-#root {
-  height: 100%;
-  overflow: hidden;
-}
-
-/* Metro selection: accent block, ink text */
-::selection {
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
+body, h1, h2, h3, p, ul {
+  margin: 0;
 }
 
 a {
   color: inherit;
   text-decoration: none;
-  transition: color var(--metro-fast) var(--metro-ease);
 }
 
 button {
-  cursor: pointer;
-  border: none;
+  border: 0;
   background: none;
-  font-family: inherit;
-}
-
-ul {
-  list-style: none;
-}
-
-:focus {
-  outline: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
-/* Typography */
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--color-fg);
-  letter-spacing: 0;
+h1:focus, h2:focus {
+  outline: none;
 }
 
-p {
-  color: var(--color-fg-secondary);
-  margin-bottom: 1rem;
+::selection {
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
-/* Layout */
-.container {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 var(--spacing-lg);
-}
-
-@media (min-width: 768px) {
-  .container {
-    padding: 0 var(--spacing-xl);
-  }
-}
-
-/* Utilities */
-.text-accent {
-  color: var(--color-accent);
-}
-
-/* Metro entrance — content glides into place along the panorama axis */
-.reveal {
-  opacity: 0;
-  transform: translateX(26px);
-  transition:
-    opacity var(--metro-slow) var(--metro-ease),
-    transform var(--metro-slow) var(--metro-ease);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
-/* Reduced motion: everything settles instantly */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

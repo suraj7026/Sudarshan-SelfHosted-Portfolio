@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconType } from 'react-icons';
 import { FaPython, FaJava, FaJs, FaReact, FaHtml5, FaGitAlt, FaAws, FaDocker, FaLinux, FaRobot, FaBrain, FaDatabase, FaCode, FaLanguage, FaMagic, FaLink, FaSitemap, FaChartLine, FaPlug, FaCubes, FaGithub, FaServer, FaInfinity, FaCloud } from 'react-icons/fa';
 import { SiGo, SiTypescript, SiPostgresql, SiTensorflow, SiPytorch, SiOpenai, SiDjango, SiFastapi, SiCplusplus } from 'react-icons/si';
 import { fetchSkills, Skill as SkillType } from '../services/api';
-import { Reveal, SectionHeader, ParallaxWord } from './metro';
+import { prefersReducedMotion, SectionHeader } from './metro';
 import skillsSnapshot from '../data/skills.json';
 
 interface SkillItem {
@@ -15,8 +15,8 @@ interface SkillItem {
 }
 
 // Helper to bypass TS JSX type errors with React 19 + react-icons
-const Icon = (Component: IconType, color: string) =>
-  React.createElement(Component as any, { color, size: 16 });
+const Icon = (Component: IconType) =>
+  React.createElement(Component as React.ComponentType<{ size: number }>, { size: 20 });
 
 // Icon mapping based on icon_name from database
 const iconMap: Record<string, IconType> = {
@@ -58,151 +58,118 @@ const iconMap: Record<string, IconType> = {
   'infinity': FaInfinity,
 };
 
-const getIcon = (iconName: string, color: string): React.ReactNode => {
-  const IconComponent = iconMap[iconName.toLowerCase()] || FaCode;
-  return Icon(IconComponent, color);
-};
+const toSkillItem = (skill: SkillType): SkillItem => ({
+  id: skill.id,
+  name: skill.skill,
+  category: skill.category,
+  description: skill.description,
+  icon: Icon(iconMap[skill.icon_name.toLowerCase()] || FaCode),
+});
 
-const Skills: React.FC = () => {
-  const skillStrip = useRef<HTMLDivElement>(null);
-  const flipTimerRef = useRef<number | null>(null);
-  const [allSkills, setAllSkills] = useState<SkillItem[]>(skillsSnapshot.map(skill => ({
-    id: skill.id, name: skill.skill, category: skill.category,
-    description: skill.description, icon: getIcon(skill.icon_name, skill.icon_color),
-  })));
-  const [categories, setCategories] = useState<string[]>(Array.from(new Set(skillsSnapshot.map(skill => skill.category))));
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+const Skills = ({ active }: { active: boolean }) => {
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const flipTimer = useRef<number | null>(null);
+  const [allSkills, setAllSkills] = useState(() => skillsSnapshot.map(toSkillItem));
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [flippedSkillId, setFlippedSkillId] = useState<number | null>(null);
+  const [categoryDirection, setCategoryDirection] = useState(0);
 
   useEffect(() => {
+    void fetchSkills().then((skills) => setAllSkills(skills.map(toSkillItem)));
     return () => {
-      if (flipTimerRef.current !== null) {
-        window.clearTimeout(flipTimerRef.current);
-      }
+      if (flipTimer.current !== null) window.clearTimeout(flipTimer.current);
     };
   }, []);
 
-  useEffect(() => {
-    const loadSkills = async () => {
-      const data = await fetchSkills();
-      setAllSkills(
-        data.map((skill: SkillType) => ({
-          id: skill.id,
-          name: skill.skill,
-          category: skill.category,
-          description: skill.description,
-          icon: getIcon(skill.icon_name, skill.icon_color),
-        }))
-      );
-      setCategories(Array.from(new Set(data.map((skill: SkillType) => skill.category))));
-    };
-    loadSkills();
-  }, []);
+  const categories = ['all', ...Array.from(new Set(allSkills.map((skill) => skill.category)))];
+  const category = categories.includes(selectedCategory) ? selectedCategory : 'all';
+  const filteredSkills = category === 'all' ? allSkills : allSkills.filter((skill) => skill.category === category);
 
-  const filteredSkills =
-    selectedCategory === 'all'
-      ? allSkills
-      : allSkills.filter((skill) => skill.category === selectedCategory);
-
-  const clearFlipTimer = () => {
-    if (flipTimerRef.current !== null) {
-      window.clearTimeout(flipTimerRef.current);
-      flipTimerRef.current = null;
+  useLayoutEffect(() => {
+    const filters = filtersRef.current;
+    const selected = filters?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (filters && selected && filters.scrollWidth > filters.clientWidth) {
+      const left = selected.offsetLeft - filters.offsetLeft;
+      filters.scrollTo({ left: Math.max(0, left - 3), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
-  };
 
-  const selectCategory = (category: string) => {
-    clearFlipTimer();
-    setSelectedCategory(category);
+    const grid = gridRef.current;
+    const panel = grid?.closest<HTMLElement>('.metro-panel');
+    if (!categoryDirection || !grid || !panel || prefersReducedMotion()) return;
+    const { top, bottom } = panel.getBoundingClientRect();
+    const animations = Array.from(grid.children).filter((tile) => {
+      const bounds = tile.getBoundingClientRect();
+      return bounds.bottom > top && bounds.top < bottom;
+    }).map((tile, index) => tile.animate([
+      { transform: `translateX(${categoryDirection * 20}px) rotateY(${categoryDirection * 12}deg)`, opacity: 0 },
+      { transform: 'none', opacity: 1 },
+    ], {
+      duration: 300,
+      delay: Math.min(index, 5) * 30,
+      easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)',
+      fill: 'backwards',
+    }));
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [category, categoryDirection]);
+
+  const selectCategory = (next: string) => {
+    if (next === category) return;
+    setCategoryDirection(Math.sign(categories.indexOf(next) - categories.indexOf(category)));
+    setSelectedCategory(next);
     setFlippedSkillId(null);
-    skillStrip.current?.scrollTo({ top: 0 });
+    if (flipTimer.current !== null) window.clearTimeout(flipTimer.current);
   };
 
-  const toggleSkillFlip = (id: number) => {
-    clearFlipTimer();
-    setFlippedSkillId((current) => {
-      if (current === id) {
-        return null;
-      }
-      flipTimerRef.current = window.setTimeout(() => {
-        setFlippedSkillId(null);
-        flipTimerRef.current = null;
-      }, 510);
-      return id;
-    });
+  const toggleSkill = (id: number) => {
+    if (flipTimer.current !== null) window.clearTimeout(flipTimer.current);
+    if (flippedSkillId === id) {
+      setFlippedSkillId(null);
+      return;
+    }
+    setFlippedSkillId(id);
+    flipTimer.current = window.setTimeout(() => {
+      setFlippedSkillId(null);
+      flipTimer.current = null;
+    }, 510);
   };
 
   return (
-    <section id="skills" className="metro-section metro-skills-section">
-      <ParallaxWord word="skills" />
-      <div className="container">
-        <div className="metro-skills-sidebar">
-          <Reveal>
-            <SectionHeader title="skills" />
-          </Reveal>
-
-          {/* Vertical category rail to the left of the skills tile stream */}
-          <Reveal delay={0.1}>
-            <div className="metro-pivot" role="group" aria-label="Skill categories">
-              <button
-                type="button"
-                className={`metro-pivot-item${selectedCategory === 'all' ? ' metro-pivot-item--active' : ''}`}
-                aria-pressed={selectedCategory === 'all'}
-                onClick={() => selectCategory('all')}
-              >
-                all
-              </button>
-              {categories.map((category) => (
-                <button
-                  key={category}
-                  type="button"
-                  className={`metro-pivot-item${selectedCategory === category ? ' metro-pivot-item--active' : ''}`}
-                  aria-pressed={selectedCategory === category}
-                  onClick={() => selectCategory(category)}
-                >
-                  {category.toLowerCase()}
-                </button>
-              ))}
-            </div>
-          </Reveal>
+    <section id="skills" className="metro-panel" aria-labelledby="skills-title" inert={!active}>
+      <div className="metro-shell metro-detail">
+        <SectionHeader title="skills" />
+        <div className="metro-filters" ref={filtersRef} role="group" aria-label="Skill categories" data-turnstile>
+          {categories.map((name) => (
+            <button key={name} type="button" aria-pressed={name === category} onClick={() => selectCategory(name)}>
+              {name === 'all' ? 'All' : name}
+            </button>
+          ))}
         </div>
-
-        <div id="skill-strip" ref={skillStrip} className="metro-skill-grid metro-vertical-scroll" role="region" aria-label="Skills, vertically scrollable" tabIndex={0}>
-          {filteredSkills.map((skill, index) => {
-            const isFlipped = flippedSkillId === skill.id;
-            return (
-              <div key={skill.id} className={`metro-skill-item${index % 10 === 0 ? ' metro-skill-item--large' : index % 10 === 4 ? ' metro-skill-item--wide' : ''}`}>
-                <div
-                  className={`skill-flip${isFlipped ? ' skill-flip--flipped' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={isFlipped}
-                  aria-label={`${skill.name} — ${skill.category}`}
-                  onClick={() => toggleSkillFlip(skill.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      toggleSkillFlip(skill.id);
-                    }
-                  }}
-                >
-                  <div className="skill-flip-inner">
-                    <div className="skill-face skill-face-front">
-                      <h3 className="skill-name">{skill.name}</h3>
-                      <p className="skill-desc">{skill.description}</p>
-                      <span className="skill-glyph" aria-hidden="true">
-                        {skill.icon}
-                      </span>
-                    </div>
-                    <div className="skill-face skill-face-back" aria-hidden="true">
-                      <span className="skill-category-label">category</span>
-                      <span className="skill-category">{skill.category.toLowerCase()}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="metro-skill-grid" ref={gridRef}>
+          {filteredSkills.map((skill) => (
+            <button
+              key={skill.id}
+              type="button"
+              className="skill-flip"
+              data-turnstile
+              aria-pressed={flippedSkillId === skill.id}
+              aria-label={skill.name + ' — ' + skill.category}
+              aria-describedby={'skill-description-' + skill.id}
+              onClick={() => toggleSkill(skill.id)}
+            >
+              <span className="skill-flip-inner">
+                <span className="skill-face skill-front">
+                  <span className="skill-icon" aria-hidden="true">{skill.icon}</span>
+                  <span className="skill-name">{skill.name}</span>
+                  <span className="skill-desc" id={'skill-description-' + skill.id}>{skill.description}</span>
+                </span>
+                <span className="skill-face skill-back" aria-hidden="true">
+                  <span>Category</span>
+                  <strong>{skill.category}</strong>
+                </span>
+              </span>
+            </button>
+          ))}
         </div>
       </div>
     </section>

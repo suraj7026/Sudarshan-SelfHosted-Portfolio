@@ -1,87 +1,56 @@
 import React, { useEffect, useState } from 'react';
 import { fetchProjects, Project as ProjectType } from '../services/api';
-import { Reveal, SectionHeader, ParallaxWord } from './metro';
+import { SectionHeader } from './metro';
 import projectsSnapshot from '../data/projects.json';
 
-const Projects: React.FC = () => {
+const Projects = ({ active }: { active: boolean }) => {
   const [projects, setProjects] = useState<ProjectType[]>(projectsSnapshot);
 
   useEffect(() => {
-    const loadProjects = async () => {
-      const data = await fetchProjects();
-      setProjects(data);
-    };
-    loadProjects();
+    void fetchProjects().then(setProjects);
   }, []);
 
   return (
-    <section id="projects" className="metro-section metro-t-section">
-      <ParallaxWord word="build" />
-      <div className="container">
-        <div className="metro-section-sidebar">
-          <Reveal>
-            <SectionHeader title="projects" />
-          </Reveal>
-        </div>
-
-        <div
-          id="project-strip"
-          className="metro-project-list metro-vertical-scroll"
-          role="region"
-          aria-label="Projects, vertically scrollable"
-          tabIndex={0}
-        >
-          {projects.map((project, index) => {
-            const points = project.description
+    <section id="projects" className="metro-panel" aria-labelledby="projects-title" inert={!active}>
+      <div className="metro-shell metro-detail">
+        <SectionHeader title="projects" />
+        <div className="metro-entries">
+          {projects.map((project) => {
+            const [lead, ...points] = project.description
               .split('•')
               .map((point) => point.replace(/\\n/g, ' ').trim())
               .filter(Boolean);
 
             return (
-              <Reveal key={project.id} delay={Math.min(index * 0.04, 0.12)}>
-                <article className="metro-project">
-                  <div className="metro-project-identity">
-                    {project.featured && <span className="metro-project-featured-label">featured project</span>}
-                    <h3 className="metro-project-title">{project.title}</h3>
+              <article className="metro-entry" key={project.id} data-turnstile>
+                <div className="metro-entry-identity">
+                  {project.featured && <p className="metro-entry-featured">Featured project</p>}
+                  <h3>{project.title}</h3>
+                  {(project.repo_link || project.live_link) && (
                     <div className="metro-project-links">
                       {project.repo_link && (
-                        <a
-                          className="metro-project-link"
-                          href={project.repo_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          view code <span aria-hidden="true">↗</span>
+                        <a className="metro-text-action" href={project.repo_link} target="_blank" rel="noopener noreferrer">
+                          View code <span aria-hidden="true">↗</span>
                         </a>
                       )}
                       {project.live_link && (
-                        <a
-                          className="metro-project-link"
-                          href={project.live_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          visit project <span aria-hidden="true">↗</span>
+                        <a className="metro-text-action" href={project.live_link} target="_blank" rel="noopener noreferrer">
+                          Visit project <span aria-hidden="true">↗</span>
                         </a>
                       )}
                     </div>
-                  </div>
-                  <div className="metro-project-story">
-                    {points.length > 0 && <p className="metro-project-lead">{points[0]}</p>}
-                    {points.length > 1 && (
-                      <ul className="metro-project-points">
-                        {points.slice(1).map((point, i) => <li key={i}>{point}</li>)}
-                      </ul>
-                    )}
-                    {project.tech_stack?.length > 0 && (
-                      <div className="metro-project-stack">
-                        <span>built with</span>
-                        <p>{project.tech_stack.join(' / ')}</p>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              </Reveal>
+                  )}
+                </div>
+                <div className="metro-entry-story">
+                  {lead && <p className="metro-entry-lead">{lead}</p>}
+                  {points.length > 0 && (
+                    <ul className="metro-points">{points.map((point) => <li key={point}>{point}</li>)}</ul>
+                  )}
+                  {project.tech_stack?.length > 0 && (
+                    <p className="metro-stack"><span>Built with</span> {project.tech_stack.join(' / ')}</p>
+                  )}
+                </div>
+              </article>
             );
           })}
         </div>
